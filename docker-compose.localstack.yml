@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  localstack:
+    image: localstack/localstack:3.0
+    ports:
+      - "4566:4566"            # LocalStack Gateway
+      - "4510-4559:4510-4559"  # external services port range
+    environment:
+      # LocalStack configuration
+      DEBUG: ${DEBUG:-0}
+      SERVICES: ${SERVICES:-dynamodb,sqs,sns,rds,logs,cloudwatch}
+      DATA_DIR: ${DATA_DIR:-/tmp/localstack/data}
+      DOCKER_HOST: unix:///var/run/docker.sock
+      HOST_TMP_FOLDER: ${TMPDIR:-/tmp/}localstack
+      LAMBDA_EXECUTOR: ${LAMBDA_EXECUTOR:-docker-reuse}
+
+      # AWS Region
+      AWS_DEFAULT_REGION: us-west-2
+      AWS_REGION: us-west-2
+
+      # Disable telemetry
+      DISABLE_EVENTS: 1
+
+      # Persistence
+      PERSISTENCE: 1
+
+      # DynamoDB configuration
+      DYNAMODB_SHARE_DB: 1
+      DYNAMODB_IN_MEMORY: 0
+
+      # RDS configuration
+      RDS_MYSQL_DOCKER_TAG: 8.0
+
+    volumes:
+      - "${TMPDIR:-/tmp/}/localstack:/tmp/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    networks:
+      - localstack
+
+  app:
+    build:
+      context: ./src
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      # Configure for LocalStack
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_REGION: us-west-2
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      USE_LOCALSTACK: "true"
+
+      # Database configuration for LocalStack RDS
+      DB_HOST: localstack
+      DB_PORT: 4510
+      DB_NAME: shopping_cart
+      DB_USER: root
+      DB_PASSWORD: password123
+
+      # DynamoDB table name
+      DYNAMODB_TABLE_NAME: shopping-cart
+
+      # SNS/SQS configuration
+      SNS_TOPIC_ARN: arn:aws:sns:us-west-2:000000000000:order-processing-events
+      SQS_QUEUE_URL: http://localstack:4566/000000000000/order-processing-queue
+
+      # Worker mode for async processing
+      WORKER_MODE: ${WORKER_MODE:-false}
+
+      # Number of workers
+      NUM_WORKERS: ${NUM_WORKERS:-1}
+
+    depends_on:
+      - localstack
+    networks:
+      - localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  localstack:
+    driver: bridge
