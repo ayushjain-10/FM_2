@@ -351,6 +351,6 @@ The project successfully demonstrates the ability to analyze deployment environm
 
 ---
 
-Repository: [GitHub Link - To be provided]
+Repository: https://github.com/[YOUR_USERNAME]/deployment-analysis-localstack-aws
 Documentation: See README.md for detailed setup instructions
 Test Results: Available in load_test_results/ directory
